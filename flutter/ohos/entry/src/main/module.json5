@@ -43,6 +43,13 @@
     ],
     "requestPermissions": [
       {"name" :  "ohos.permission.INTERNET"},
+      // READ_PASTEBOARD is deliberately NOT declared, measured 2026-11-02: adding it makes the
+      // install itself fail with 9568289 "install failed due to grant request permissions failed",
+      // because on HarmonyOS NEXT it is a restricted permission that has to be granted to the
+      // account and written into the Profile, not merely declared. Leaving it out costs clipboard
+      // reads (the engine's PlatformPlugin.getClipboardData() asks for it on every paste, and the
+      // request comes back "invalid" when undeclared, so the promise never resolves) but keeps the
+      // app installable. Re-add it only together with a Profile that carries it.
     ]
   }
 }
