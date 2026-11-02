@@ -37,9 +37,15 @@ class _ScanPageState extends State<ScanPage> {
       appBar: AppBar(
         title: const Text('Scan QR'),
         actions: [
+          // On HarmonyOS there is no live preview to point at a code (see _buildQrView), so the two
+          // ways in are: take a photo here, or pick one from the gallery. Both go through
+          // image_picker, whose ohos backend implements both sources -- camera capture is
+          // ImagePickerDelegate.ets calling the system cameraPicker with PickerMediaType.PHOTO.
+          if (isOhos) _buildCaptureButton(),
           _buildImagePickerButton(),
-          _buildFlashToggleButton(),
-          _buildCameraSwitchButton(),
+          // Flash and lens-switch drive the QRView controller, which is never created on HarmonyOS.
+          if (!isOhos) _buildFlashToggleButton(),
+          if (!isOhos) _buildCameraSwitchButton(),
         ],
       ),
       body: _buildQrView(context),
@@ -57,7 +63,7 @@ class _ScanPageState extends State<ScanPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'No camera preview on HarmonyOS.\nTap the image icon to pick a QR code from the gallery.',
+            'No camera preview on HarmonyOS.\nUse the camera icon to scan a code directly, or the image icon to read one from a screenshot.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -98,9 +104,11 @@ class _ScanPageState extends State<ScanPage> {
     }
   }
 
-  Future<void> _pickImage() async {
+  // imageSource, not source: the body already binds `source` to the zxing2 luminance source, and
+  // shadowing it here would read as a bug even though Dart allows it.
+  Future<void> _pickAndDecode(ImageSource imageSource) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+    final XFile? file = await picker.pickImage(source: imageSource);
     if (file != null) {
       try {
         var image = img.decodeImage(await File(file.path).readAsBytes())!;
@@ -129,7 +137,20 @@ class _ScanPageState extends State<ScanPage> {
       color: Colors.white,
       icon: Icon(Icons.image_search),
       iconSize: 32.0,
-      onPressed: _pickImage,
+      onPressed: () => _pickAndDecode(ImageSource.gallery),
+    );
+  }
+
+  /// Take a photo and decode it, for the platforms with no live preview (see _buildQrView).
+  ///
+  /// This is not a stand-in for a scanner: image_picker's ohos backend hands the shot to the system
+  /// camera, so the app never opens a camera itself and needs no ohos.permission.CAMERA for it.
+  Widget _buildCaptureButton() {
+    return IconButton(
+      color: Colors.white,
+      icon: Icon(Icons.photo_camera),
+      iconSize: 32.0,
+      onPressed: () => _pickAndDecode(ImageSource.camera),
     );
   }
 
