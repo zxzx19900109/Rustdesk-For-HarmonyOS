@@ -815,7 +815,7 @@ impl SciterSession {
                         return None;
                     }
                 }
-            } else if cfg!(target_os = "linux") {
+            } else if cfg!(all(target_os = "linux", not(target_env = "ohos"))) {
                 match code {
                     65300 => key_event.set_control_key(ControlKey::Scroll),
                     65421 => key_event.set_control_key(ControlKey::NumpadEnter), // numpad enter

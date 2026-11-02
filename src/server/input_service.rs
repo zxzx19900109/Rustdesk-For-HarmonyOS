@@ -1,8 +1,8 @@
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use super::rdp_input::client::{RdpInputKeyboard, RdpInputMouse};
 use super::*;
 use crate::input::*;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
 use crate::whiteboard;
 use base::message_proto::{
     pointer_device_event::Union::TouchEvent, touch_event::Union::ScaleUpdate,
@@ -14,9 +14,9 @@ use hbb_common::{get_time, protobuf::EnumOrUnknown};
 use rdev::{self, EventType, Key as RdevKey, KeyCode, RawKey};
 #[cfg(target_os = "macos")]
 use rdev::{CGEventSourceStateID, CGEventTapLocation, VirtualInput};
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use scrap::wayland::pipewire::RDP_SESSION_INFO;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use std::sync::mpsc;
 use std::{
     convert::TryFrom,
@@ -112,7 +112,7 @@ struct Input {
 const KEY_CHAR_START: u64 = 9999;
 
 // XKB keycode for Insert key (evdev KEY_INSERT code 110 + 8 for XKB offset)
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 const XKB_KEY_INSERT: u16 = evdev::Key::KEY_INSERT.code() + 8;
 
 #[derive(Clone, Default)]
@@ -154,7 +154,7 @@ impl Subscriber for MouseCursorSub {
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 struct LockModesHandler {
     caps_lock_changed: bool,
     num_lock_changed: bool,
@@ -170,9 +170,9 @@ impl LockModesHandler {
     }
 
     #[inline]
-    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos")), target_os = "macos"))]
     fn new_handler(key_event: &KeyEvent, _is_numpad_key: bool) -> Self {
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
         {
             Self::new(key_event, _is_numpad_key)
         }
@@ -182,7 +182,7 @@ impl LockModesHandler {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     fn sleep_to_ensure_locked(v: bool, k: enigo::Key, en: &mut Enigo) {
         if wayland_use_uinput() {
             // Sleep at most 500ms to ensure the lock state is applied.
@@ -198,7 +198,7 @@ impl LockModesHandler {
         }
     }
 
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
     fn new(key_event: &KeyEvent, is_numpad_key: bool) -> Self {
         let mut en = ENIGO.lock().unwrap();
         let event_caps_enabled = Self::is_modifier_enabled(key_event, ControlKey::CapsLock);
@@ -206,7 +206,7 @@ impl LockModesHandler {
         let caps_lock_changed = event_caps_enabled != local_caps_enabled;
         if caps_lock_changed {
             en.key_click(enigo::Key::CapsLock);
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             Self::sleep_to_ensure_locked(event_caps_enabled, enigo::Key::CapsLock, &mut en);
         }
 
@@ -226,7 +226,7 @@ impl LockModesHandler {
         }
         if num_lock_changed {
             en.key_click(enigo::Key::NumLock);
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             Self::sleep_to_ensure_locked(event_num_enabled, enigo::Key::NumLock, &mut en);
         }
 
@@ -262,13 +262,13 @@ impl LockModesHandler {
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 impl Drop for LockModesHandler {
     fn drop(&mut self) {
         // Do not change led state if is Wayland uinput.
         // Because there must be a delay to ensure the lock state is applied on Wayland uinput,
         // which may affect the user experience.
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         if wayland_use_uinput() {
             return;
         }
@@ -401,7 +401,7 @@ fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()>
             // record state.hcursor under the id ACTUALLY served, so a later reappearance of that exact
             // shape dedupes correctly instead of being suppressed. Everything below is fully
             // gated on the drm feature, so the drm-off build stays byte-identical to upstream.
-            #[cfg(all(target_os = "linux", feature = "drm"))]
+            #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
             let mut drm_served_id = hcursor;
             if let Some(cached) = state.cached_cursor_data.get(&hcursor) {
                 super::log::trace!("Cursor data cached, hcursor: {}", hcursor);
@@ -412,15 +412,15 @@ fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()>
                 // NEW name rather than shadowing `hcursor`: the insert below reads as the requested
                 // id everywhere else in this function, and a cfg-gated shadow would make the two
                 // builds disagree about what that line means.
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 let served_id = data.id;
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 {
                     drm_served_id = served_id;
                 }
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 let cache_key = served_id;
-                #[cfg(not(all(target_os = "linux", feature = "drm")))]
+                #[cfg(not(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm")))]
                 let cache_key = hcursor;
                 msg = cursor_shape_message(data, hbb_common::compress::compress);
                 // A DRM cursor id is derived from the shape's pixels plus geometry, so an animated
@@ -431,7 +431,7 @@ fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()>
                 // Past the ceiling, drop the map and start over: the next request for any evicted
                 // shape just recompresses it, and the ceiling comfortably covers every static shape
                 // plus a generous animation window.
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 {
                     const CURSOR_CACHE_MAX: usize = 64;
                     if state.cached_cursor_data.len() >= CURSOR_CACHE_MAX {
@@ -448,11 +448,11 @@ fn run_cursor(sp: MouseCursorService, state: &mut StateCursor) -> ResultType<()>
                 state.cached_cursor_data.insert(cache_key, msg.clone());
                 super::log::trace!("Cursor data updated, hcursor: {}", cache_key);
             }
-            #[cfg(not(all(target_os = "linux", feature = "drm")))]
+            #[cfg(not(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm")))]
             {
                 state.hcursor = hcursor;
             }
-            #[cfg(all(target_os = "linux", feature = "drm"))]
+            #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
             {
                 state.hcursor = drm_served_id;
             }
@@ -597,7 +597,7 @@ pub fn cursor_data_message(id: u64) -> Option<Arc<Message>> {
     CURSOR_SHAPES.lock().unwrap().get(&id).cloned()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 lazy_static::lazy_static! {
     static ref WAYLAND_CLIPBOARD_INPUT_RECORDS: Arc<Mutex<Vec<(Instant, String)>>> =
         Default::default();
@@ -751,7 +751,7 @@ static mut VIRTUAL_INPUT_STATE: Option<VirtualInputState> = None;
 // First call set_uinput() will create keyboard and mouse clients.
 // The clients are ipc connections that must live shorter than tokio runtime.
 // Thus this function must not be called in a temporary runtime.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub async fn setup_uinput(minx: i32, maxx: i32, miny: i32, maxy: i32) -> ResultType<()> {
     // Keyboard and mouse both open /dev/uinput
     // TODO: Make sure there's no race
@@ -773,7 +773,7 @@ pub async fn setup_uinput(minx: i32, maxx: i32, miny: i32, maxy: i32) -> ResultT
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub async fn setup_rdp_input() -> ResultType<(), Box<dyn std::error::Error>> {
     let mut en = ENIGO.lock()?;
     // Same as `setup_uinput`: the caller is gated on `wayland_use_rdp_input()`.
@@ -804,7 +804,7 @@ pub async fn setup_rdp_input() -> ResultType<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub async fn update_mouse_resolution(minx: i32, maxx: i32, miny: i32, maxy: i32) -> ResultType<()> {
     set_uinput_resolution(minx, maxx, miny, maxy).await?;
 
@@ -826,7 +826,7 @@ pub async fn update_mouse_resolution(minx: i32, maxx: i32, miny: i32, maxy: i32)
     .await?
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 async fn set_uinput_resolution(minx: i32, maxx: i32, miny: i32, maxy: i32) -> ResultType<()> {
     super::uinput::client::set_resolution(minx, maxx, miny, maxy).await
 }
@@ -952,7 +952,7 @@ pub fn fix_key_down_timeout_at_exit() {
 }
 
 #[inline]
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub fn clear_remapped_keycode() {
     ENIGO.lock().unwrap().tfc_clear_remapped();
 }
@@ -1085,15 +1085,15 @@ fn fix_modifiers(modifiers: &[EnumOrUnknown<ControlKey>], en: &mut Enigo, ck: i3
 /// `get_cursor_pos()`, an X-server coordinate that never went through the layout remap, and the
 /// DRM cursor calibration subtracts a cursor-plane position from this, so the two spaces must
 /// match. Only the uinput absolute path writes here.
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 static LATEST_PEER_ABS_POS: std::sync::Mutex<
     Option<((i32, i32), std::time::Instant, u64, u64, u64)>,
 > = std::sync::Mutex::new(None);
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 static PEER_ABS_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// One absolute peer sample, as the calibration reads it.
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PeerAbsSample {
     pub pos: (i32, i32),
@@ -1111,7 +1111,7 @@ pub(crate) struct PeerAbsSample {
 /// The peer moved the pointer to an absolute, post-remap position. Called under the ENIGO guard
 /// of the move, which an adoption also needs for its refresh: a move stamped with the count of an
 /// adoption was injected after that adoption's refresh.
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 pub(crate) fn note_peer_absolute_move(x: i32, y: i32) {
     let seq = PEER_ABS_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     let gen = scrap::wayland::display::wayland_snapshot_generation();
@@ -1123,7 +1123,7 @@ pub(crate) fn note_peer_absolute_move(x: i32, y: i32) {
 /// The pointer moved by a path that has no post-remap absolute position to offer: a relative
 /// delta from the peer, or a move this process made on its own. The last sample no longer says
 /// where the pointer is; forget it, the next absolute move restores it.
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 pub(crate) fn note_pointer_moved_without_absolute_sample() {
     *LATEST_PEER_ABS_POS.lock().unwrap() = None;
 }
@@ -1131,14 +1131,14 @@ pub(crate) fn note_pointer_moved_without_absolute_sample() {
 /// A move this process makes on its own. The forget runs once `lock` returned the guard the peer
 /// move records its sample under, so no peer move lands between the forget and this move and
 /// leaves its sample describing a pointer that has moved since.
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 fn forget_sample_and_move<G>(lock: impl FnOnce() -> G, move_to: impl FnOnce(G)) {
     let guard = lock();
     note_pointer_moved_without_absolute_sample();
     move_to(guard);
 }
 
-#[cfg(all(target_os = "linux", feature = "drm"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 pub(crate) fn last_peer_abs_sample() -> Option<PeerAbsSample> {
     let (pos, at, seq, gen, map_epoch) = (*LATEST_PEER_ABS_POS.lock().unwrap())?;
     Some(PeerAbsSample {
@@ -1262,7 +1262,7 @@ pub fn handle_mouse_(
     if simulate {
         handle_mouse_simulation_(evt, conn);
     }
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
     {
         let evt_type = evt.mask & MOUSE_TYPE_MASK;
         // Relative (delta) mouse events do not include absolute coordinates, so
@@ -1321,9 +1321,9 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
             // On Wayland with uinput, the client sends coordinates in the layout it was
             // told at session init. If the compositor has since moved a monitor, correct
             // them onto the current layout. https://github.com/rustdesk/rustdesk/issues/15601
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             let uinput = wayland_use_uinput();
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             let (mx, my) = if uinput {
                 super::display_service::remap_wayland_uinput_coord(evt.x, evt.y)
             } else {
@@ -1333,7 +1333,7 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
             let (mx, my) = (evt.x, evt.y);
             en.mouse_move_to(mx, my);
             // Only the uinput point is in the layout space the calibration measures in.
-            #[cfg(all(target_os = "linux", feature = "drm"))]
+            #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
             if uinput {
                 note_peer_absolute_move(mx, my);
             }
@@ -1361,7 +1361,7 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
                 .clamp(-MAX_RELATIVE_MOUSE_DELTA, MAX_RELATIVE_MOUSE_DELTA);
             // The absolute sample stops describing the pointer the moment a delta lands. Drop it
             // BEFORE the move, so no frame in between can measure the plane against it.
-            #[cfg(all(target_os = "linux", feature = "drm"))]
+            #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
             note_pointer_moved_without_absolute_sample();
             en.mouse_move_relative(dx, dy);
             // Get actual cursor position after relative movement for tracking
@@ -1469,7 +1469,7 @@ pub fn handle_mouse_simulation_(evt: &MouseEvent, conn: i32) {
     }
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
 pub fn handle_mouse_show_cursor_(evt: &MouseEvent, conn: i32, username: String, argb: u32) {
     let buttons = evt.mask >> 3;
     let evt_type = evt.mask & MOUSE_TYPE_MASK;
@@ -1539,7 +1539,7 @@ pub fn is_enter(evt: &KeyEvent) -> bool {
 
 pub async fn lock_screen() {
     cfg_if::cfg_if! {
-    if #[cfg(target_os = "linux")] {
+    if #[cfg(all(target_os = "linux", not(target_env = "ohos")))] {
         // xdg_screensaver lock not work on Linux from our service somehow
         // loginctl lock-session also not work, they both work run rustdesk from cmd
         std::thread::spawn(|| {
@@ -1577,7 +1577,7 @@ pub async fn lock_screen() {
 }
 
 #[inline]
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub fn handle_key(evt: &KeyEvent) {
     handle_key_(evt);
 }
@@ -1621,7 +1621,7 @@ pub fn reset_input_ondisconn() {
 fn sim_rdev_rawkey_position(code: KeyCode, keydown: bool) {
     #[cfg(target_os = "windows")]
     let rawkey = RawKey::ScanCode(code);
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     let rawkey = RawKey::LinuxXorgKeycode(code);
     // // to-do: test android
     // #[cfg(target_os = "android")]
@@ -1725,7 +1725,7 @@ fn map_keyboard_mode(evt: &KeyEvent) {
     crate::platform::windows::try_change_desktop();
 
     // Wayland
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     if !crate::platform::linux::is_x11() {
         wayland_send_raw_key(evt.chr() as u16, evt.down);
         return;
@@ -1736,7 +1736,7 @@ fn map_keyboard_mode(evt: &KeyEvent) {
 
 /// Send raw keycode on Wayland via the active backend (uinput or RemoteDesktop portal).
 /// The keycode is expected to be a Linux keycode (evdev code + 8 for X11 compatibility).
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn wayland_send_raw_key(code: u16, down: bool) {
     let mut en = ENIGO.lock().unwrap();
@@ -1776,7 +1776,7 @@ fn has_hotkey_modifiers(key_event: &KeyEvent) -> bool {
             || v == ControlKey::Meta.value()
             || v == ControlKey::RWin.value()
             || {
-                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
                 {
                     v == ControlKey::Alt.value() || v == ControlKey::RAlt.value()
                 }
@@ -1793,7 +1793,7 @@ fn release_unpressed_modifiers(en: &mut Enigo, key_event: &KeyEvent) {
     fix_modifiers(&key_event.modifiers[..], en, ck_value);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn is_altgr_pressed() -> bool {
     let altgr_rawkey = RawKey::LinuxXorgKeycode(ControlKey::RAlt.value() as _);
     KEYS_DOWN
@@ -1808,7 +1808,7 @@ fn press_modifiers(en: &mut Enigo, key_event: &KeyEvent, to_release: &mut Vec<Ke
     for ref ck in key_event.modifiers.iter() {
         if let Some(key) = control_key_value_to_key(ck.value()) {
             if !is_pressed(&key, en) {
-                #[cfg(target_os = "linux")]
+                #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
                 if key == Key::Alt && is_altgr_pressed() {
                     continue;
                 }
@@ -1851,7 +1851,7 @@ fn process_chr(en: &mut Enigo, chr: u32, down: bool, _hotkey: bool) {
     // On Wayland with uinput mode:
     // - ASCII printable: input via key events (custom keyboard path, e.g. portal keysym)
     // - Non-ASCII: input via clipboard paste
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     if !crate::platform::linux::is_x11() && wayland_use_uinput() {
         // Skip clipboard for hotkeys (Ctrl/Alt/Meta pressed)
         if !is_hotkey_modifier_pressed(en) {
@@ -1907,7 +1907,7 @@ fn process_unicode(en: &mut Enigo, chr: u32) {
     // On Wayland with uinput mode:
     // - ASCII printable: input via key sequence (custom keyboard path)
     // - Non-ASCII: input via clipboard paste
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     if !crate::platform::linux::is_x11() && wayland_use_uinput() {
         if let Ok(c) = char::try_from(chr) {
             if is_ascii_printable(c) {
@@ -1928,7 +1928,7 @@ fn process_seq(en: &mut Enigo, sequence: &str) {
     // On Wayland with uinput mode:
     // - pure ASCII printable sequence: input via key sequence (custom keyboard path)
     // - any non-ASCII present: input whole sequence via clipboard to preserve order
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     if !crate::platform::linux::is_x11() && wayland_use_uinput() {
         if sequence.chars().all(is_ascii_printable) {
             en.key_sequence(sequence);
@@ -1945,16 +1945,16 @@ fn process_seq(en: &mut Enigo, sequence: &str) {
 /// This is an empirical value — Wayland provides no callback or event to confirm
 /// clipboard content has been received by the compositor. Under heavy system load,
 /// this delay may be insufficient, but there is no reliable alternative mechanism.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 const CLIPBOARD_SYNC_DELAY_MS: u64 = 50;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 const WAYLAND_CLIPBOARD_INPUT_FILTER_WINDOW: Duration = Duration::from_secs(1);
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 const WAYLAND_CLIPBOARD_INPUT_MAX_RECORDS: usize = 256;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub(super) const WAYLAND_CLIPBOARD_INPUT_MAX_TEXT_CHARS: usize = 1024;
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn cleanup_wayland_clipboard_input_records(records: &mut Vec<(Instant, String)>, now: Instant) {
     records.retain(|(created_at, _)| {
         now.saturating_duration_since(*created_at) <= WAYLAND_CLIPBOARD_INPUT_FILTER_WINDOW
@@ -1965,7 +1965,7 @@ fn cleanup_wayland_clipboard_input_records(records: &mut Vec<(Instant, String)>,
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn normalize_wayland_clipboard_input_text(text: &str) -> String {
     text.chars()
@@ -1973,7 +1973,7 @@ fn normalize_wayland_clipboard_input_text(text: &str) -> String {
         .collect()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn get_wayland_clipboard_input_normalized_text(text: &str) -> Option<String> {
     let normalized = normalize_wayland_clipboard_input_text(text);
@@ -1983,7 +1983,7 @@ fn get_wayland_clipboard_input_normalized_text(text: &str) -> Option<String> {
     Some(normalized)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn record_wayland_clipboard_input_for_sync_filter(text: &str) -> Option<(Instant, String)> {
     if text.is_empty() || crate::platform::linux::is_x11() {
@@ -1997,7 +1997,7 @@ fn record_wayland_clipboard_input_for_sync_filter(text: &str) -> Option<(Instant
     Some((now, normalized))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn rollback_wayland_clipboard_input_record(record: (Instant, String)) {
     let (created_at, normalized) = record;
@@ -2014,7 +2014,7 @@ fn rollback_wayland_clipboard_input_record(record: (Instant, String)) {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub(super) fn is_recent_wayland_clipboard_input(text: &str) -> bool {
     if text.is_empty() || crate::platform::linux::is_x11() {
         return false;
@@ -2032,7 +2032,7 @@ pub(super) fn is_recent_wayland_clipboard_input(text: &str) -> bool {
 
 /// Internal: Set clipboard content without delay.
 /// Returns true if clipboard was set successfully.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn set_clipboard_content(text: &str) -> bool {
     if let Err(e) = crate::clipboard::set_text_clipboard_with_owner_sync(
         text,
@@ -2053,7 +2053,7 @@ fn set_clipboard_content(text: &str) -> bool {
 /// Restoring clipboard could cause race conditions where subsequent keystrokes
 /// might accidentally paste the old clipboard content instead of the intended input.
 /// This trade-off prioritizes input reliability over preserving clipboard state.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 pub(super) fn set_clipboard_for_paste_sync(text: &str) -> bool {
     let record = record_wayland_clipboard_input_for_sync_filter(text);
@@ -2068,14 +2068,14 @@ pub(super) fn set_clipboard_for_paste_sync(text: &str) -> bool {
 }
 
 /// Check if a character is ASCII printable (0x20-0x7E).
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 pub(super) fn is_ascii_printable(c: char) -> bool {
     c as u32 >= 0x20 && c as u32 <= 0x7E
 }
 
 /// Input a single character via clipboard + Shift+Insert in server process.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn input_char_via_clipboard_server(en: &mut Enigo, chr: char) {
     input_text_via_clipboard_server(en, &chr.to_string());
@@ -2085,7 +2085,7 @@ fn input_char_via_clipboard_server(en: &mut Enigo, chr: char) {
 /// Shift+Insert is more universal than Ctrl+V, works in both GUI apps and terminals.
 ///
 /// Note: Clipboard content is NOT restored after paste - see `set_clipboard_for_paste_sync` for rationale.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn input_text_via_clipboard_server(en: &mut Enigo, text: &str) {
     if text.is_empty() {
         return;
@@ -2154,7 +2154,7 @@ fn is_function_key(ck: &EnumOrUnknown<ControlKey>) -> bool {
 /// character (e.g., Shift+a → 'A'), which is normal text input, not a hotkey.
 /// Shift is only relevant as a hotkey modifier when combined with Ctrl/Alt/Meta
 /// (e.g., Ctrl+Shift+Z), in which case this function already returns true via Ctrl.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 #[inline]
 fn is_hotkey_modifier_pressed(en: &mut Enigo) -> bool {
     get_modifier_state(Key::Control, en)
@@ -2171,7 +2171,7 @@ fn is_hotkey_modifier_pressed(en: &mut Enigo) -> bool {
 ///
 /// Note: Does NOT release Shift if hotkey modifiers (Ctrl/Alt/Meta) are pressed,
 /// to preserve combinations like Ctrl+Shift+Z.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn release_shift_for_char_input(en: &mut Enigo) {
     // Don't release Shift if hotkey modifiers (Ctrl/Alt/Meta) are pressed.
     // This preserves combinations like Ctrl+Shift+Z.
@@ -2228,7 +2228,7 @@ fn legacy_keyboard_mode(evt: &KeyEvent) {
             // The character has already been converted by the client, so we should
             // input it directly without Shift modifier affecting the result.
             // Only Ctrl/Alt/Meta should be kept for hotkeys like Ctrl+C.
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             release_shift_for_char_input(&mut en);
 
             let record_key = chr as u64 + KEY_CHAR_START;
@@ -2237,7 +2237,7 @@ fn legacy_keyboard_mode(evt: &KeyEvent) {
         }
         Some(key_event::Union::Unicode(chr)) => {
             // Same as Chr: release Shift for Unicode input
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             release_shift_for_char_input(&mut en);
 
             process_unicode(&mut en, chr)
@@ -2267,7 +2267,7 @@ fn translate_keyboard_mode(evt: &KeyEvent) {
             //   clipboard is unreliable in root service context.
             // - rdp_input mode (--server): forward sequence to custom keyboard handler so
             //   ASCII can use Portal keysym and non-ASCII can use clipboard.
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             if !crate::platform::linux::is_x11() {
                 let mut en = ENIGO.lock().unwrap();
                 if wayland_use_rdp_input() {
@@ -2321,14 +2321,14 @@ fn translate_keyboard_mode(evt: &KeyEvent) {
 
             #[cfg(target_os = "macos")]
             en.key_sequence(seq);
-            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            #[cfg(any(all(target_os = "linux", not(target_env = "ohos")), target_os = "windows"))]
             {
                 #[cfg(target_os = "windows")]
                 let simulate_win_hot_key = is_hot_key_modifiers_down(&mut en);
-                #[cfg(target_os = "linux")]
+                #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
                 let simulate_win_hot_key = false;
                 if !simulate_win_hot_key {
-                    #[cfg(target_os = "linux")]
+                    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
                     release_shift_for_char_input(&mut en);
                     #[cfg(target_os = "windows")]
                     {
@@ -2349,7 +2349,7 @@ fn translate_keyboard_mode(evt: &KeyEvent) {
                     } else {
                         rdev::simulate_unicode(chr as _).ok();
                     }
-                    #[cfg(target_os = "linux")]
+                    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
                     en.key_click(Key::Layout(chr));
                 }
             }
@@ -2357,7 +2357,7 @@ fn translate_keyboard_mode(evt: &KeyEvent) {
         Some(key_event::Union::Chr(..)) => {
             #[cfg(target_os = "windows")]
             translate_process_code(evt.chr(), evt.down);
-            #[cfg(target_os = "linux")]
+            #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
             {
                 if !crate::platform::linux::is_x11() {
                     // Wayland: use uinput to send raw keycode
@@ -2421,7 +2421,7 @@ fn skip_led_sync_control_key(_key: &ControlKey) -> bool {
 // https://github.com/rustdesk/rustdesk/issues/3928#issuecomment-1496936687
 // https://github.com/rustdesk/rustdesk/issues/3928#issuecomment-1500415822
 // https://github.com/rustdesk/rustdesk/issues/3928#issuecomment-1500773473
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 fn skip_led_sync_control_key(key: &ControlKey) -> bool {
     matches!(
         key,
@@ -2438,7 +2438,7 @@ fn skip_led_sync_control_key(key: &ControlKey) -> bool {
 }
 
 #[inline]
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 fn is_numpad_control_key(key: &ControlKey) -> bool {
     matches!(
         key,
@@ -2461,7 +2461,7 @@ fn skip_led_sync_rdev_key(_key: &RdevKey) -> bool {
     false
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 fn skip_led_sync_rdev_key(key: &RdevKey) -> bool {
     matches!(
         key,
@@ -2479,7 +2479,7 @@ fn skip_led_sync_rdev_key(key: &RdevKey) -> bool {
 }
 
 #[inline]
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
 fn is_legacy_mode(evt: &KeyEvent) -> bool {
     evt.mode.enum_value_or(KeyboardMode::Legacy) == KeyboardMode::Legacy
 }
@@ -2489,12 +2489,12 @@ pub fn handle_key_(evt: &KeyEvent) {
         return;
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     super::uinput::prepare_layout(evt);
 
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
     let mut _lock_mode_handler = None;
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
     match &evt.union {
         Some(key_event::Union::Unicode(..)) | Some(key_event::Union::Seq(..)) => {
             _lock_mode_handler = Some(LockModesHandler::new_handler(&evt, false));
@@ -2504,7 +2504,7 @@ pub fn handle_key_(evt: &KeyEvent) {
             if !skip_led_sync_control_key(&key) {
                 #[cfg(target_os = "macos")]
                 let is_numpad_key = false;
-                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
                 let is_numpad_key = is_numpad_control_key(&key);
                 _lock_mode_handler = Some(LockModesHandler::new_handler(&evt, is_numpad_key));
             }
@@ -2517,7 +2517,7 @@ pub fn handle_key_(evt: &KeyEvent) {
                 if !skip_led_sync_rdev_key(&key) {
                     #[cfg(target_os = "macos")]
                     let is_numpad_key = false;
-                    #[cfg(any(target_os = "windows", target_os = "linux"))]
+                    #[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
                     let is_numpad_key = crate::keyboard::is_numpad_rdev_key(&key);
                     _lock_mode_handler = Some(LockModesHandler::new_handler(evt, is_numpad_key));
                 }
@@ -2565,24 +2565,24 @@ async fn send_sas() -> ResultType<()> {
 }
 
 #[inline]
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub fn wayland_use_uinput() -> bool {
     !crate::platform::is_x11() && crate::is_server()
 }
 
 #[inline]
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub fn wayland_use_rdp_input() -> bool {
     !crate::platform::is_x11() && !crate::is_server()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub struct TemporaryMouseMoveHandle {
     thread_handle: Option<std::thread::JoinHandle<()>>,
     tx: Option<mpsc::Sender<(i32, i32)>>,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 impl TemporaryMouseMoveHandle {
     pub fn new() -> Self {
         let (tx, rx) = mpsc::channel::<(i32, i32)>();
@@ -2610,7 +2610,7 @@ impl TemporaryMouseMoveHandle {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 impl Drop for TemporaryMouseMoveHandle {
     fn drop(&mut self) {
         log::debug!("Dropping TemporaryMouseMoveHandle");
@@ -2822,7 +2822,7 @@ mod cursor_shape_tests {
     }
 }
 
-#[cfg(all(test, target_os = "linux", feature = "drm"))]
+#[cfg(all(test, all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
 mod peer_abs_sample_tests {
     use super::*;
 

@@ -39,7 +39,7 @@ struct UIHostHandler;
 pub fn start(args: &mut [String]) {
     #[cfg(target_os = "macos")]
     crate::platform::delegate::show_dock();
-    #[cfg(all(target_os = "linux", feature = "inline"))]
+    #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "inline"))]
     {
         let app_dir = std::env::var("APPDIR").unwrap_or("".to_string());
         let mut so_path = "/usr/share/rustdesk/libsciter-gtk.so".to_owned();
@@ -107,7 +107,7 @@ pub fn start(args: &mut [String]) {
         frame.sciter_handler(UIHostHandler {});
         page = "index.html";
         // Start pulse audio local server.
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         std::thread::spawn(crate::ipc::start_pa);
     } else if args[0] == "--install" {
         frame.event_handler(UI {});
@@ -543,7 +543,7 @@ impl UI {
         let p = "exe";
         #[cfg(target_os = "macos")]
         let p = "dmg";
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         let p = "deb";
         p.to_owned()
     }
@@ -596,7 +596,7 @@ impl UI {
         let p = "explorer";
         #[cfg(target_os = "macos")]
         let p = "open";
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         let p = if std::path::Path::new("/usr/bin/firefox").exists() {
             "firefox"
         } else {
@@ -849,7 +849,7 @@ fn get_sound_inputs() -> Vec<String> {
     out
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn get_sound_inputs() -> Vec<String> {
     crate::platform::linux::get_pa_sources()
         .drain(..)

@@ -248,9 +248,9 @@ pub fn event_to_key_name(event: &rdev::Event) -> Option<String> {
 /// written.
 pub fn reload_from_config() {
     let raw = hbb_common::config::LocalConfig::get_option(LOCAL_CONFIG_KEY);
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     let is_wayland = crate::platform::linux::current_is_wayland();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(all(target_os = "linux", not(target_env = "ohos"))))]
     let is_wayland = false;
     reload_from_raw(&raw, std::env::consts::OS, is_wayland);
 }
@@ -338,7 +338,7 @@ pub fn match_event(event: &rdev::Event) -> Option<String> {
     {
         return None;
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     if super::MODIFIERS_STATE.lock().unwrap().get(&rdev::Key::AltGr) == Some(&true) {
         match crate::platform::linux::right_alt_is_level3_shift() {
             Ok(true) => return None,
@@ -440,7 +440,7 @@ pub(super) fn release_modifier_on_leave(key: rdev::Key) -> bool {
 
 #[cfg(feature = "flutter")]
 pub fn enter_view_only(session_id: &hbb_common::SessionID) {
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
     if super::IS_RDEV_ENABLED.load(std::sync::atomic::Ordering::SeqCst) {
         return;
     }
@@ -749,12 +749,12 @@ mod tests {
             event.platform_code = rdev::macos_keycode_from_key(k).unwrap_or_default() as _;
             event.position_code = event.platform_code;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
         {
             event.position_code = rdev::linux_keycode_from_key(k).unwrap_or_default();
             event.platform_code = event.position_code;
         }
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos"))]
         {
             event.usb_hid = rdev::usb_hid_keycode_from_key(k).unwrap_or_default();
         }
@@ -1266,7 +1266,7 @@ mod tests {
         for (mode, alt) in ["map", "translate", "legacy"].into_iter()
             .flat_map(|mode| [Key::Alt, Key::AltGr].map(|alt| (mode, alt)))
         {
-            #[cfg(any(target_os = "android", target_os = "ios"))]
+            #[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos"))]
             if mode == "legacy" { continue; } // Mobile does not encode Legacy events.
             #[cfg(target_os = "macos")]
             if mode == "translate" && alt == Key::AltGr { continue; } // Right Option is filtered.
@@ -1415,7 +1415,7 @@ mod tests {
         assert_eq!(sent, vec![(rdev::Key::KeyC, true)]);
     }
 
-    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
+    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios", target_env = "ohos"))))]
     #[test]
     fn view_only_preserves_rdev_shortcut_keys() {
         use rdev::Key;
@@ -1437,7 +1437,7 @@ mod tests {
         assert!(fired, "rdev still receives the held shortcut key's release");
     }
 
-    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))]
+    #[cfg(all(feature = "flutter", not(any(target_os = "android", target_os = "ios", target_env = "ohos"))))]
     #[test]
     fn view_only_clears_flutter_shortcut_keys_and_modifiers() {
         use rdev::Key;

@@ -274,7 +274,7 @@ fn run_loginctl(args: Option<Vec<&str>>) -> std::io::Result<std::process::Output
 }
 
 /// forever: may not work
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub fn system_message(title: &str, msg: &str, forever: bool) -> ResultType<()> {
     let cmds: HashMap<&str, Vec<&str>> = HashMap::from([
         ("notify-send", [title, msg].to_vec()),

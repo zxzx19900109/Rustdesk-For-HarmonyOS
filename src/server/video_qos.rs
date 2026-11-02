@@ -311,7 +311,7 @@ impl Default for VideoQoS {
             bitrate_store: 0,
             adjust_ratio_instant: Instant::now(),
             abr_config: true,
-            first_reply_adjusts_ratio: !cfg!(target_os = "linux"),
+            first_reply_adjusts_ratio: !cfg!(all(target_os = "linux", not(target_env = "ohos"))),
             #[cfg(test)]
             test_now: None,
         }

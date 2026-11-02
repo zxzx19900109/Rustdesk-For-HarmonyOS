@@ -221,7 +221,7 @@ pub fn rename(path: &str, name: &str) -> ResultType<()> {
     Ok(())
 }
 
-#[cfg(any(target_os = "android", all(test, unix)))]
+#[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
 pub fn take_file(value: &Value) -> ResultType<std::fs::File> {
     use std::convert::TryFrom;
     use std::os::fd::FromRawFd;
@@ -234,7 +234,7 @@ pub fn take_file(value: &Value) -> ResultType<std::fs::File> {
     Ok(unsafe { std::fs::File::from_raw_fd(fd) })
 }
 
-#[cfg(any(target_os = "android", all(test, unix)))]
+#[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
 pub(super) async fn open(
     path: String,
 ) -> ResultType<(

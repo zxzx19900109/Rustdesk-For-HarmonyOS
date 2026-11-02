@@ -1,11 +1,11 @@
 extern crate base;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 use base::platform::linux;
 #[cfg(target_os = "macos")]
 use base::platform::macos;
 
 fn main() {
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     let res = linux::system_message("test title", "test message", true);
     #[cfg(target_os = "macos")]
     let res = macos::alert(
@@ -15,6 +15,6 @@ fn main() {
         "test message".to_owned(),
         ["Ok".to_owned()].to_vec(),
     );
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(all(target_os = "linux", not(target_env = "ohos")), target_os = "macos"))]
     println!("result {:?}", &res);
 }

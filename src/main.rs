@@ -5,7 +5,7 @@
 
 use librustdesk::*;
 
-#[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+#[cfg(any(target_os = "android", target_os = "ios", target_env = "ohos", feature = "flutter"))]
 fn main() {
     if !common::global_init() {
         eprintln!("Global initialization failed.");
@@ -16,7 +16,7 @@ fn main() {
     common::global_clean();
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios", feature = "flutter")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", feature = "flutter", target_env = "ohos")))]
 fn main() -> std::process::ExitCode {
     #[cfg(windows)]
     if let Some(exit_code) = platform::handle_service_control() {

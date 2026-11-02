@@ -4,7 +4,7 @@ use lazy_static::lazy_static;
 mod filetype;
 pub use filetype::{FileDescription, FileType};
 /// use FUSE for file pasting on these platforms
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub mod fuse;
 #[cfg(target_os = "macos")]
 pub mod macos;

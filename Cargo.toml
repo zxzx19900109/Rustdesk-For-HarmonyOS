@@ -52,7 +52,7 @@ screencapturekit = ["cpal/screencapturekit"]
 [dependencies]
 async-trait = "0.1"
 scrap = { path = "libs/scrap", features = ["wayland"] }
-hbb_common = { path = "libs/hbb_common", features = ["webrtc"] }
+hbb_common = { path = "libs/hbb_common" }
 base = { path = "libs/base" }
 serde_derive = "1.0"
 serde = "1.0"
@@ -77,7 +77,6 @@ default-net = "0.14"
 wol-rs = "1.0"
 flutter_rust_bridge = { version = "=1.80", features = ["uuid"], optional = true}
 errno = "0.3"
-rdev = { git = "https://github.com/rustdesk-org/rdev" }
 url = { version = "2.3", features = ["serde"] }
 crossbeam-queue = "0.3"
 hex = "0.4"
@@ -90,12 +89,33 @@ stunclient = "0.4"
 kcp-sys= { git = "https://github.com/rustdesk-org/kcp-sys", branch = "rustdesk-patches" }
 reqwest = { version = "0.12", features = ["blocking", "socks", "json", "native-tls", "rustls-tls", "rustls-tls-native-roots", "gzip", "zstd"], default-features=false }
 
+# rdev is where the controller's key handling lives: `rdev::Key` and the code-conversion tables
+# translate whatever the local OS reports into whatever the peer expects, so the dependency is
+# needed on every platform. It is a vendored copy of rustdesk-org/rdev at 0904f23 (the rev
+# Cargo.lock already pinned), not the git source, because its Linux backend -- x11, epoll,
+# inotify, mio -- cannot cross-compile to OHOS: that stack is gated off for target_env = "ohos"
+# in libs/rdev, and every other platform resolves the same code as before. A per-target source
+# swap is not available; Cargo requires one canonical source path per dependency name.
+rdev = { path = "libs/rdev" }
+
+# WebRTC (P2P ICE + datachannel) is off for OHOS. Verified, not assumed: with the feature on, the
+# only crate that fails is its transitive nix 0.26.4 -- 51 errors, every one inside nix itself
+# (mqueue, aio, personality, statfs, statvfs, signal, socket, fcntl). Those modules are `feature!`
+# gated in nix's lib.rs and pulled in by the webrtc chain, and Cargo unifies features across the
+# graph, so nothing here can switch them back off short of vendoring nix. They assume glibc-shaped
+# bindings: OHOS's musl has no mq_open/aio_*/personality, and O_FSYNC does not exist at all.
+#
+# Dropping the feature is therefore the cheaper half of the trade, and the consequence is a product
+# one rather than a build one: an OHOS controller reaches the peer through the relay or a UDP punch
+# instead of P2P. src/client.rs gates its offerer/ICE machinery on the same target test.
+[target.'cfg(not(target_env = "ohos"))'.dependencies]
+hbb_common = { path = "libs/hbb_common", features = ["webrtc"] }
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 # https://github.com/rustdesk/rustdesk/discussions/10197, not use cpal on linux
 cpal = { git = "https://github.com/rustdesk-org/cpal", branch = "osx-screencapturekit" }
 ringbuf = "0.3"
 
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))'.dependencies]
 mac_address = "1.1"
 sciter-rs = { git = "https://github.com/rustdesk-org/rust-sciter", branch = "dyn" }
 sys-locale = "0.3"
@@ -168,15 +188,15 @@ piet = "0.6"
 piet-coregraphics = "0.6"
 foreign-types = "0.3"
 
-[target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
 tray-icon = { git = "https://github.com/tauri-apps/tray-icon", version = "0.21.3" }
 tao = { git = "https://github.com/rustdesk-org/tao", branch = "dev" }
 image = "0.24"
 
-[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+[target.'cfg(any(target_os = "macos", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
 keepawake = { git = "https://github.com/rustdesk-org/keepawake-rs" }
 
-[target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
+[target.'cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))'.dependencies]
 wallpaper = { git = "https://github.com/rustdesk-org/wallpaper.rs" }
 tiny-skia = "0.11"
 softbuffer = "0.4"
@@ -184,7 +204,7 @@ fontdb = "0.23"
 bytemuck = "1.23"
 ttf-parser = "0.25"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
 libxdo-sys = "0.11"
 psimple = { package = "libpulse-simple-binding", version = "2.27" }
 pulse = { package = "libpulse-binding", version = "2.27" }
@@ -205,7 +225,9 @@ winit = "0.30"
 wayland-client = "0.31"
 xkbcommon-dl = { version = "0.4", features = ["x11"] }
 
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android", target_env = "ohos"))'.dependencies]
+# `hbb_common` pulls `tokio-native-tls`, and native-tls resolves to OpenSSL on every unix-family
+# target, so ohos needs the same vendored build android gets rather than a system lib.
 openssl = { version = "0.10", features = ["vendored"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
@@ -267,7 +289,10 @@ winapi = { version = "0.3", features = [ "winnt", "pdh", "synchapi" ] }
 
 [build-dependencies]
 cc = "1.0"
-hbb_common = { path = "libs/hbb_common" }
+# `hbb_common` was here only so build.rs could call gen_version(), which reads a version string
+# out of Cargo.toml and stamps a date. As a build-dependency that pulled OpenSSL, libsodium,
+# protobuf and tokio into the HOST build of every cross compile. chrono is all it actually needs.
+chrono = "0.4"
 os-version = "0.2"
 
 [dev-dependencies]

@@ -26,7 +26,7 @@ pub fn get_driver_install_path() -> &'static str {
 pub fn download_driver() -> ResultType<()> {
     #[cfg(windows)]
     let _download_url = win10::DRIVER_DOWNLOAD_URL;
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_env = "ohos")))]
     let _download_url = "";
 
     // process download and report progress

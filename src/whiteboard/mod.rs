@@ -5,18 +5,18 @@ mod server;
 
 #[cfg(target_os = "windows")]
 mod windows;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", all(target_os = "linux", not(target_env = "ohos"))))]
 mod win_linux;
 
 #[cfg(target_os = "windows")]
 use windows::create_event_loop;
 #[cfg(target_os = "macos")]
 use macos::create_event_loop;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 pub use linux::is_supported;
 
 pub use client::*;

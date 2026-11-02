@@ -90,8 +90,44 @@ fn install_android_deps() {
     println!("cargo:rustc-link-lib=OpenSLES");
 }
 
+// Previously hbb_common::gen_version(), kept local so the build script does not have to depend
+// on hbb_common -- as a build-dependency that dragged OpenSSL, libsodium and protobuf into the
+// host side of every cross compile.
+fn gen_version() {
+    use std::io::{BufRead, BufReader, Write};
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    let mut file = match std::fs::File::create("./src/version.rs") {
+        Ok(f) => f,
+        Err(e) => {
+            println!("cargo:warning=cannot write src/version.rs: {e}");
+            return;
+        }
+    };
+    let cargo_toml = match std::fs::File::open("Cargo.toml") {
+        Ok(f) => f,
+        Err(e) => {
+            println!("cargo:warning=cannot read Cargo.toml: {e}");
+            return;
+        }
+    };
+    for line in BufReader::new(cargo_toml).lines().flatten() {
+        let ab: Vec<&str> = line.split('=').map(|x| x.trim()).collect();
+        if ab.len() == 2 && ab[0] == "version" {
+            file.write_all(format!("pub const VERSION: &str = {};\n", ab[1]).as_bytes())
+                .ok();
+            break;
+        }
+    }
+    let build_date = chrono::Local::now().format("%Y-%m-%d %H:%M");
+    file.write_all(
+        format!("#[allow(dead_code)]\npub const BUILD_DATE: &str = \"{build_date}\";\n").as_bytes(),
+    )
+    .ok();
+    file.sync_all().ok();
+}
+
 fn main() {
-    hbb_common::gen_version();
+    gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();

@@ -97,7 +97,7 @@ fn get_lib_name() -> String {
     format!("{}.dll", LIB_NAME_VIRTUAL_DISPLAY)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_env = "ohos")))]
 fn get_lib_name() -> String {
     format!("lib{}.so", LIB_NAME_VIRTUAL_DISPLAY)
 }

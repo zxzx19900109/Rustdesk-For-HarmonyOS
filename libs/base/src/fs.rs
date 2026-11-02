@@ -27,13 +27,13 @@ use hbb_common::{
 
 static NEXT_JOB_ID: AtomicI32 = AtomicI32::new(1);
 
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", target_env = "ohos", test))]
 pub mod android;
 
-#[cfg(any(target_os = "android", all(test, unix)))]
+#[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
 mod android_transfer;
 
-#[cfg(any(target_os = "android", all(test, unix)))]
+#[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
 mod android_descriptor;
 
 pub mod download;
@@ -51,7 +51,7 @@ pub fn update_next_job_id(id: i32) {
 }
 
 pub fn read_dir(path: &Path, include_hidden: bool) -> ResultType<FileDirectory> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(path) {
         return android::read_dir(&get_string(path), include_hidden);
     }
@@ -231,7 +231,7 @@ fn read_dir_recursive(
 }
 
 pub fn get_recursive_files(path: &str, include_hidden: bool) -> ResultType<Vec<FileEntry>> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(path)) {
         return android::recursive_files(path, include_hidden);
     }
@@ -280,7 +280,7 @@ pub fn get_empty_dirs_recursive(
     path: &str,
     include_hidden: bool,
 ) -> ResultType<Vec<FileDirectory>> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(path)) {
         return android::empty_dirs(path, include_hidden);
     }
@@ -427,7 +427,7 @@ pub struct FileDigest {
 #[derive(Default, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct TransferJob {
-    #[cfg(any(target_os = "android", all(test, unix)))]
+    #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
     #[serde(skip)]
     document_transfer: android_transfer::DocumentTransfer,
     pub id: i32,
@@ -558,7 +558,7 @@ fn validate_fs_path_argument(path: &str, arg_name: &str) -> ResultType<()> {
 }
 
 fn validate_no_symlink_components(base: &PathBuf, name: &str) -> ResultType<()> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(base) {
         // Document IDs are resolved and confined to their grant by Android, not the OS filesystem.
         return Ok(());
@@ -623,7 +623,7 @@ impl TransferJob {
     ) -> Self {
         log::info!("new write {}", data_source);
         let is_download = is_remote && r#type == JobType::Generic;
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         let is_download = is_download
             && !matches!(&data_source, DataSource::FilePath(path) if android::is_path(path));
         Self {
@@ -702,7 +702,7 @@ impl TransferJob {
         if self.is_download() && !self.files.is_empty() {
             bail!("cannot replace an accepted download file list");
         }
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_remote
             && self.r#type == JobType::Generic
             && self.is_document()
@@ -772,7 +772,7 @@ impl TransferJob {
     }
 
     pub fn modify_time(&self) {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             return;
         }
@@ -806,7 +806,7 @@ impl TransferJob {
     }
 
     pub fn remove_download_file(&self) {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             return;
         }
@@ -851,7 +851,7 @@ impl TransferJob {
         if block.id != self.id {
             bail!("Wrong id");
         }
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             return self.write_document(block).await;
         }
@@ -934,7 +934,7 @@ impl TransferJob {
     /// Open the data stream for the current file.
     /// Returns Ok(true) if job is done, Ok(false) otherwise.
     async fn open_data_stream(&mut self) -> ResultType<bool> {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             return self.open_document_stream().await;
         }
@@ -977,7 +977,7 @@ impl TransferJob {
 
     /// Get current file's digest (last_modified, file_size) for overwrite detection.
     async fn get_current_digest(&self) -> ResultType<(u64, u64)> {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             let entry = self
                 .files
@@ -1073,7 +1073,7 @@ impl TransferJob {
                     self.data_stream = None;
                     self.file_confirmed = false;
                     self.file_is_waiting = false;
-                    #[cfg(any(target_os = "android", all(test, unix)))]
+                    #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
                     if self.is_document() {
                         self.fail_document_read(err.to_string());
                     }
@@ -1089,7 +1089,7 @@ impl TransferJob {
         }
         unsafe { buf.set_len(offset) };
         if offset == 0 {
-            #[cfg(any(target_os = "android", all(test, unix)))]
+            #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
             if self.is_document() {
                 self.finish_document_read().await?;
             }
@@ -1200,7 +1200,7 @@ impl TransferJob {
 
     /// Get job error message, useful for getting status when job had finished
     pub fn job_error(&self) -> Option<String> {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if let Some(error) = &self.document_transfer.error {
             return Some(error.clone());
         }
@@ -1221,7 +1221,7 @@ impl TransferJob {
     }
 
     async fn set_stream_offset(&mut self, file_num: usize, offset: u64) {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() {
             if let Err(error) = self.seek_document(offset).await {
                 self.fail_document_read(error.to_string());
@@ -1282,7 +1282,7 @@ impl TransferJob {
     }
 
     pub async fn confirm(&mut self, r: &FileTransferSendConfirmRequest) -> bool {
-        #[cfg(any(target_os = "android", all(test, unix)))]
+        #[cfg(any(target_os = "android", target_env = "ohos", all(test, unix)))]
         if self.is_document() && self.is_remote {
             self.confirm_document(r);
         }
@@ -1521,7 +1521,7 @@ pub async fn handle_read_jobs(
 }
 
 pub fn remove_all_empty_dir(path: &Path) -> ResultType<()> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(path) {
         return android::remove_empty_tree(&get_string(path));
     }
@@ -1543,7 +1543,7 @@ pub fn remove_all_empty_dir(path: &Path) -> ResultType<()> {
 
 #[inline]
 pub fn remove_file(file: &str) -> ResultType<()> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(file)) {
         return android::remove_file(file);
     }
@@ -1554,7 +1554,7 @@ pub fn remove_file(file: &str) -> ResultType<()> {
 
 #[inline]
 pub fn create_dir(dir: &str) -> ResultType<()> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(dir)) {
         return android::operation("mkdir", dir);
     }
@@ -1565,7 +1565,7 @@ pub fn create_dir(dir: &str) -> ResultType<()> {
 
 #[inline]
 pub fn rename_file(path: &str, new_name: &str) -> ResultType<()> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(path)) {
         return android::rename(path, new_name);
     }
@@ -1606,7 +1606,7 @@ pub fn is_write_need_confirmation(
     file_path: &str,
     digest: &FileTransferDigest,
 ) -> ResultType<DigestCheckResult> {
-    #[cfg(any(target_os = "android", test))]
+    #[cfg(any(target_os = "android", target_env = "ohos", test))]
     if android::is_path(Path::new(file_path)) {
         android::validate(file_path)?;
         if is_resume {
