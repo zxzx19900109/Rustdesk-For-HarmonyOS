@@ -1,0 +1,48 @@
+
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "$string:module_desc",
+    "mainElement": "EntryAbility",
+    "deviceTypes": [
+      // A controller app is useful on every large screen you point at a remote machine from: a
+      // phone, a tablet, and a 2-in-1 (HarmonyOS PC). Declaring them here is what lets the HAP
+      // install on those devices at all -- pack.info records this list, and an undeclared device
+      // type refuses the install rather than degrading.
+      // The Flutter embedding HARs (@ohos/flutter_ohos, flutter_native_arm64_v8a) declare
+      // "default", i.e. they impose no device restriction of their own, so widening ours is safe.
+      "phone",
+      "tablet",
+      "2in1"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "abilities": [
+      {
+        "name": "EntryAbility",
+        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "description": "$string:EntryAbility_desc",
+        "icon": "$media:icon",
+        "label": "$string:EntryAbility_label",
+        "startWindowIcon": "$media:icon",
+        "startWindowBackground": "$color:start_window_background",
+        "exported": true,
+        "skills": [
+          {
+            "entities": [
+              "entity.system.home"
+            ],
+            "actions": [
+              "action.system.home"
+            ]
+          }
+        ]
+      }
+    ],
+    "requestPermissions": [
+      {"name" :  "ohos.permission.INTERNET"},
+    ]
+  }
+}
