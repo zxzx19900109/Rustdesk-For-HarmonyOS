@@ -1,15 +1,14 @@
 # RustDesk for HarmonyOS / OpenHarmony — port notes
 
-Status: **the Rust core cross-compiles *and links* for `aarch64-unknown-linux-ohos`.**
-`cargo build --release --features flutter` finishes clean (0 errors) and produces a 22.6 MB
-aarch64 shared object; `D:\DevProject\rustdesk_hms\artifacts\librustdesk.so` is a copy of it.
+Status: **buildable, installable, and running on a real HarmonyOS device.** The Rust core
+cross-compiles and links for `aarch64-unknown-linux-ohos` (22.6 MB shared object), `flutter build hap`
+produces a signed HAP, and the connection closed loop — ID + password, remote frame stream, input,
+disconnect — has been exercised against a self-hosted server. See the repository README for the
+current feature matrix and deployment steps.
 
-Nothing has *run* yet: there is no device attached, and the HAP pipeline is being assembled now
-(open item 6 says exactly which pieces are installed and which need a Huawei account). So "links" is
-still the strongest claim this document makes about behavior.
-
-Verified = confirmed by a real cross build on this machine against rustdesk `1.5.1` (`3cb027a`).
-Open = has not run.
+The sections below are the measurement log from the bring-up. Claims marked "verified" were confirmed
+by a real cross build or a device run at the time they were written; "open" ones may since have been
+closed — the README is the authority on the present state.
 
 ## The artifact, as measured
 
