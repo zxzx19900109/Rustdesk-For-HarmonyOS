@@ -43,13 +43,25 @@
     ],
     "requestPermissions": [
       {"name" :  "ohos.permission.INTERNET"},
-      // READ_PASTEBOARD is deliberately NOT declared, measured 2026-11-02: adding it makes the
-      // install itself fail with 9568289 "install failed due to grant request permissions failed",
-      // because on HarmonyOS NEXT it is a restricted permission that has to be granted to the
-      // account and written into the Profile, not merely declared. Leaving it out costs clipboard
-      // reads (the engine's PlatformPlugin.getClipboardData() asks for it on every paste, and the
-      // request comes back "invalid" when undeclared, so the promise never resolves) but keeps the
-      // app installable. Re-add it only together with a Profile that carries it.
+      {
+        // Declaring this is only valid because the signing Profile now carries it. Without a Profile
+        // that grants it, `hdc install` refuses the whole package with 9568289 "install failed due to
+        // grant request permissions failed" -- measured 2026-11-02 with the first debug Profile, which
+        // is why this entry was taken out again for a day. Check the Profile before removing or
+        // restoring this: wsl/read-profiles.py prints which permissions each .p7b actually grants.
+        //
+        // What it buys: the engine's PlatformPlugin.getClipboardData() requests READ_PASTEBOARD before
+        // every clipboard read, and an undeclared request comes back authResult 2 (the engine's own
+        // comment names "未在设置文件中声明目标权限"), leaving Clipboard.getData() hanging forever --
+        // which is the server-config import, the session toolbar's "send clipboard keystrokes", the
+        // mobile terminal paste, and every long-press paste.
+        "name": "ohos.permission.READ_PASTEBOARD",
+        "reason": "$string:pasteboard_reason",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
+      },
     ]
   }
 }

@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "RustDeskHM"
+    },
+    {
+      "name": "pasteboard_reason",
+      "value": "Used to paste the remote ID or server configuration you copied"
     }
   ]
 }

@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "RustDeskHM"
+    },
+    {
+      "name": "pasteboard_reason",
+      "value": "用于粘贴你复制的远程 ID 或服务器配置"
     }
   ]
 }
