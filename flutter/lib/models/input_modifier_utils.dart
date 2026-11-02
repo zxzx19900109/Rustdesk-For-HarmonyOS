@@ -144,6 +144,10 @@ bool shouldHandleTerminalPasteShortcut({
     case TargetPlatform.android:
     case TargetPlatform.fuchsia:
     case TargetPlatform.windows:
+    default:
+      // `default` instead of `case TargetPlatform.ohos` so the stock-Flutter builds still compile --
+      // that enum value only exists in the OpenHarmony fork. A HarmonyOS keyboard sends Ctrl the way
+      // Windows/Android do rather than Meta like macOS, which is the group this arm covers.
       return controlPressed && !metaPressed && !shiftPressed;
   }
 }

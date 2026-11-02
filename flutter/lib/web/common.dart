@@ -7,6 +7,7 @@ final isIOS_ = false;
 final isWindows_ = false;
 final isMacOS_ = false;
 final isLinux_ = false;
+final isOhos_ = false;
 final isWeb_ = true;
 final isWebDesktop_ = !js.context.callMethod('isMobile');
 

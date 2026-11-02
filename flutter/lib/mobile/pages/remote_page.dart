@@ -234,7 +234,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   bool _shouldGateKeyboardForWayland() {
-    if (!(isAndroid || isIOS)) return false;
+    // The gate warns that keystrokes may not reach a Linux/Wayland peer at all -- a limitation of the
+    // *peer*'s input stack, not of this client, so it applies to HarmonyOS exactly as it does to the
+    // other touch-first platforms. Leaving ohos out would fail to type there with no explanation.
+    if (!(isAndroid || isIOS || isOhos)) return false;
     final pi = gFFI.ffiModel.pi;
     return pi.platform == kPeerPlatformLinux && pi.isWayland;
   }

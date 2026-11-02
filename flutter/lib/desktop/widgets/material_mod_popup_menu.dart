@@ -1063,6 +1063,11 @@ Future<T?> showMenu<T>({
     case TargetPlatform.fuchsia:
     case TargetPlatform.linux:
     case TargetPlatform.windows:
+    default:
+      // `default` rather than `case TargetPlatform.ohos`: the OpenHarmony fork of Flutter adds that
+      // value, and naming it here would break the stock-Flutter builds (Android, desktop, CI). The
+      // group this lands in is what an OHOS device wants anyway -- a touch platform that labels its
+      // popup menu like Android does.
       semanticLabel ??= MaterialLocalizations.of(context).popupMenuLabel;
   }
 

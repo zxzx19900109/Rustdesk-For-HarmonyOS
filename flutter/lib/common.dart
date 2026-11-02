@@ -56,12 +56,16 @@ final isWindows = isWindows_;
 final isMacOS = isMacOS_;
 final isLinux = isLinux_;
 final isDesktop = isDesktop_;
+// OHOS is a controller in the mobile shape: isDesktop_ is false because it is none of
+// Windows/macOS/Linux, and without joining isMobile the app would match neither group -- the
+// remote page, the touch gestures and the frame renderer all branch on it.
+final isOhos = isOhos_;
 final isWeb = isWeb_;
 final isWebDesktop = isWebDesktop_;
 final isWebOnWindows = isWebOnWindows_;
 final isWebOnLinux = isWebOnLinux_;
 final isWebOnMacOs = isWebOnMacOS_;
-var isMobile = isAndroid || isIOS;
+var isMobile = isAndroid || isIOS || isOhos;
 var version = '';
 int androidVersion = 0;
 
@@ -700,7 +704,11 @@ String formatDurationToTime(Duration duration) {
 }
 
 closeConnection({String? id}) {
-  if (isAndroid || isIOS) {
+  // isMobile, not "isAndroid || isIOS": the else branch below reaches for a DesktopTabController,
+  // which is only ever Get.put() from lib/desktop/pages/*_tab_page.dart. On the mobile route nothing
+  // registers it, so Get.find() throws and the disconnect never returns to the main page -- which is
+  // the last step of the connection closed loop, and HarmonyOS is exactly that route.
+  if (isMobile) {
     () async {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
           overlays: SystemUiOverlay.values);
@@ -2190,7 +2198,11 @@ var webInitialLink = "";
 /// initUniLinks should only be used on macos/windows.
 /// we use dbus for linux currently.
 Future<bool> initUniLinks() async {
-  if (isLinux) {
+  // uni_links has no ohos implementation (measured: no fluttertpc_uni_links/uni_links repo under
+  // CPF-Flutter, openharmony-sig or openharmony-tpc, and it is not among the *_ohos packages in the
+  // flutter_packages monorepo), so getInitialLink() would throw MissingPluginException on every
+  // launch. Deep links stay off on HarmonyOS until something like the adapted `app_links` is wired in.
+  if (isLinux || isOhos) {
     return false;
   }
   // check cold boot
@@ -2218,7 +2230,9 @@ Future<bool> initUniLinks() async {
 ///
 /// Returns a [StreamSubscription] which can listen the uni links.
 StreamSubscription? listenUniLinks({handleByFlutter = true}) {
-  if (isLinux || isWeb) {
+  // See initUniLinks(): uriLinkStream is an EventChannel with no ohos handler, and this is called
+  // from the _ConnectionPageState constructor, i.e. while the Home page is still building.
+  if (isLinux || isWeb || isOhos) {
     return null;
   }
 

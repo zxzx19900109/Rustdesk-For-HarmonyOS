@@ -47,6 +47,22 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Widget _buildQrView(BuildContext context) {
+    // qr_code_scanner's only ohos fork is tagged 0.7.0-ohos while this app is on 1.0.x, and the
+    // widget API changed between them, so the camera preview is not portable as-is. QRView's
+    // onQRViewCreated is what opens the plugin's channel, so the whole widget is skipped on
+    // HarmonyOS rather than built and left to throw -- the gallery button in the app bar still
+    // works: it decodes through zxing2 in pure Dart over a file from the adapted image_picker.
+    if (isOhos) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'No camera preview on HarmonyOS.\nTap the image icon to pick a QR code from the gallery.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     var scanArea = MediaQuery.of(context).size.width < 400 ||
             MediaQuery.of(context).size.height < 400
         ? 150.0

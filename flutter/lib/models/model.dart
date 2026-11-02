@@ -532,7 +532,10 @@ class FfiModel with ChangeNotifier {
       }
 
       final List<Widget> buttons = [
-        dialogButton('${translate('Save as')}...', onPressed: saveAs),
+        // file_picker's ohos adaptation begins at v10.2.0 while this app resolves 5.5.0, and
+        // FilePicker.platform.saveFile() there is a MethodChannel with no ohos handler -- so on
+        // HarmonyOS the dialog offers the two actions that do not need a native picker.
+        if (!isOhos) dialogButton('${translate('Save as')}...', onPressed: saveAs),
         dialogButton('Copy to clipboard', onPressed: copyToClipboard),
         dialogButton('Cancel', onPressed: cancel),
       ];

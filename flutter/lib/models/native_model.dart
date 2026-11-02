@@ -137,7 +137,10 @@ class PlatformFFI {
   /// Init the FFI class, loads the native Rust core library.
   Future<void> init(String appType) async {
     _appType = appType;
-    final dylib = isAndroid
+    // OHOS ships the core the way Android does: a named .so inside the app's lib directory. Falling
+    // through to the last branch would mean DynamicLibrary.process(), i.e. treating the Dart/Flutter
+    // host executable as the core, which has no rustdesk symbols at all.
+    final dylib = (isAndroid || isOhos)
         ? DynamicLibrary.open('librustdesk.so')
         : isLinux
             ? _openLinuxCoreLib()
@@ -177,6 +180,14 @@ class PlatformFFI {
           // files enter and leave this workspace through the system picker.
           _homeDir = (await getExternalStorageDirectory())?.path ??
               (await getApplicationSupportDirectory()).path;
+        } else if (isOhos) {
+          // HarmonyOS is sandboxed the way Android and iOS are, and config.rs already gates
+          // get_home() on `target_env = "ohos"` alongside them, so this string *is* Config::get_home()
+          // on device: left empty, every home-relative path resolves against the process cwd.
+          // getApplicationSupportDirectory() is one of the six paths path_provider_ohos implements
+          // (getLibraryPath() is the one it throws on); there is no shared external storage to
+          // prefer here, so unlike Android no fallback chain is needed.
+          _homeDir = (await getApplicationSupportDirectory()).path;
         } else if (isIOS) {
           // The previous code was `_homeDir = (await getDownloadsDirectory())?.path ?? '';`,
           // which provided the `downloads` path in the sandbox.
