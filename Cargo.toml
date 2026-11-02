@@ -310,10 +310,14 @@ osx_minimum_system_version = "10.14"
 [profile.release]
 lto = true
 codegen-units = 1
-panic = 'abort'
 strip = true
+panic = 'abort'
 #opt-level = 'z' # only have smaller size after strip
 rpath = true
+# Reverted 2026-11-02 after the select_ok crash hunt. For that one build these were lto=false,
+# codegen-units=16, debug=1, strip=false -- 167 MB of .so instead of 22 MB -- because cppcrash only
+# records offsets and only a symbol table turns them into `test_ipv6 -> select_ok`. Worth repeating
+# the same way for any future device-only abort.
 
 [profile.dev]
 debug = 1

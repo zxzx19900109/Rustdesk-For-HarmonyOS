@@ -42,8 +42,12 @@ lazy_static::lazy_static! {
 
 fn initialize(app_dir: &str, custom_client_config: &str) {
     flutter::async_tasks::start_flutter_async_runner();
-    // `APP_DIR` is set in `main_get_data_dir_ios()` on iOS.
-    #[cfg(not(any(target_os = "ios", target_env = "ohos")))]
+    // `APP_DIR` is set in `main_get_data_dir_ios()` on iOS -- and on iOS *only*, because that is the
+    // one platform whose Dart init calls it. OHOS was pulled into this exclusion when the iOS gates
+    // were mirrored, which meant nothing ever wrote APP_DIR here, while peer_config_path_ready()
+    // below refuses to load peers while APP_DIR is empty: the two together made the recent-peers list
+    // permanently empty on a device where sessions were in fact connecting and saving.
+    #[cfg(not(target_os = "ios"))]
     {
         *config::APP_DIR.write().unwrap() = app_dir.to_owned();
     }
@@ -79,11 +83,58 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
     {
         let _ = crate::common::global_init();
     }
-    #[cfg(not(any(target_os = "android", target_os = "ios", target_env = "ohos")))]
+    #[cfg(target_env = "ohos")]
+    install_ohos_panic_report();
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         // core_main's init_log does not work for flutter since it is only applied to its load_library in main.c
         hbb_common::init_log(false, "flutter_ffi");
     }
+}
+
+/// Turn an otherwise unobservable panic into a readable line on disk.
+///
+/// On OHOS a Rust panic is otherwise invisible: the release profile sets `panic = 'abort'` so the
+/// process dies without unwinding, the runtime does not forward stderr into hilog (measured -- a real
+/// abort left only `SIGABRT ... threadName(frb_workerpool)` in the log), and the shipped .so is
+/// stripped, so the offsets inside the cppcrash file cannot be symbolised. The payload and its source
+/// location are the only two things that identify the fault, so write them where `hdc file recv` can
+/// reach them.
+#[cfg(target_env = "ohos")]
+fn install_ohos_panic_report() {
+    use std::io::Write;
+    std::panic::set_hook(Box::new(|info| {
+        let msg = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "<non-string panic payload>".to_owned());
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "<unknown location>".to_owned());
+        // Write the message first, and flush it, before touching the backtrace. Measured: a build
+        // that captured `Backtrace::force_capture()` before opening the file produced no output at
+        // all for a crash that cppcrash recorded in full -- one thing going wrong in the capture
+        // took the panic text down with it, which is worse than no hook at all.
+        let path = config::Config::path("ohos-panic.log");
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        // Append rather than truncate: the first panic is the one that explains the crash, and a
+        // second repro attempt should not erase it.
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            let _ = writeln!(f, "panic at {loc}: {msg}");
+            let _ = f.flush();
+            // Best effort from here down. The frames are what name the caller -- the panic location
+            // only points at futures-util's assert -- but they need a symbol table to be worth
+            // reading, so on a stripped build this line is just addresses.
+            let bt = std::backtrace::Backtrace::force_capture();
+            let _ = writeln!(f, "{bt}");
+        }
+        eprintln!("rustdesk panic at {loc}: {msg}");
+    }));
 }
 
 #[inline]
