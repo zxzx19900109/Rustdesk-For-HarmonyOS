@@ -13,11 +13,11 @@ cfg_if! {
                 mod linux;
                 mod wayland;
                 mod x11;
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 pub mod drmtap_dl;
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 pub mod drm_reader;
-                #[cfg(all(target_os = "linux", feature = "drm"))]
+                #[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "drm"))]
                 pub mod drm_render;
                 pub use self::linux::*;
                 pub use self::wayland::set_map_err;
@@ -33,8 +33,14 @@ cfg_if! {
     } else if #[cfg(target_os = "android")] {
         mod android;
         pub use self::android::*;
+    } else if #[cfg(target_env = "ohos")] {
+        mod ohos;
+        pub use self::ohos::*;
     }else {
         //TODO: Fallback implementation.
+        // The android backend above is a JNI bridge into the Java layer (src/android/ffi.rs),
+        // which HarmonyOS has no equivalent of -- its UI side talks NAPI/ArkTS, hence the branch
+        // ahead of this one instead of reusing it.
     }
 }
 
@@ -52,7 +58,7 @@ pub const STRIDE_ALIGN: usize = 64; // commonly used in libvpx vpx_img_alloc cal
 pub const HW_STRIDE_ALIGN: usize = 0; // recommended by av_frame_get_buffer
 
 pub mod aom;
-#[cfg(not(any(target_os = "ios")))]
+#[cfg(not(any(target_os = "ios", target_env = "ohos")))]
 pub mod camera;
 pub mod record;
 mod vpx;

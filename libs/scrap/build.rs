@@ -4,7 +4,7 @@ use std::{
     println,
 };
 
-#[cfg(all(target_os = "linux", feature = "linux-pkg-config"))]
+#[cfg(all(all(target_os = "linux", not(target_env = "ohos")), feature = "linux-pkg-config"))]
 fn link_pkg_config(name: &str) -> Vec<PathBuf> {
     // sometimes an override is needed
     let pc_name = match name {
@@ -18,7 +18,7 @@ fn link_pkg_config(name: &str) -> Vec<PathBuf> {
 
     lib.include_paths
 }
-#[cfg(not(all(target_os = "linux", feature = "linux-pkg-config")))]
+#[cfg(not(all(all(target_os = "linux", not(target_env = "ohos")), feature = "linux-pkg-config")))]
 fn link_pkg_config(_name: &str) -> Vec<PathBuf> {
     unimplemented!()
 }
@@ -26,6 +26,13 @@ fn link_pkg_config(_name: &str) -> Vec<PathBuf> {
 /// Link vcpkg package.
 fn link_vcpkg(mut path: PathBuf, name: &str) -> PathBuf {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+    // OHOS reports target_os = "linux"; only target_env distinguishes it. Without this the
+    // triplet below resolves to arm64-linux and the build looks for vcpkg libs that do not exist.
+    let target_os = if std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default() == "ohos" {
+        "ohos".to_owned()
+    } else {
+        target_os
+    };
     let mut target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap();
     if target_arch == "x86_64" {
         target_arch = "x64".to_owned();
@@ -125,7 +132,7 @@ fn link_homebrew_m1(name: &str) -> PathBuf {
 fn find_package(name: &str) -> Vec<PathBuf> {
     let no_pkg_config_var_name = format!("NO_PKG_CONFIG_{name}");
     println!("cargo:rerun-if-env-changed={no_pkg_config_var_name}");
-    if cfg!(all(target_os = "linux", feature = "linux-pkg-config"))
+    if cfg!(all(all(target_os = "linux", not(target_env = "ohos")), feature = "linux-pkg-config"))
         && std::env::var(no_pkg_config_var_name).as_deref() != Ok("1")
     {
         link_pkg_config(name)
@@ -254,6 +261,11 @@ fn main() {
         // nothing
     } else if target_os == "android" {
         println!("cargo:rustc-cfg=android");
+    } else if target_os == "ohos"
+        || std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default() == "ohos"
+    {
+        // No capture backend: a controller never grabs the local screen, and the `x11` cfg below
+        // would otherwise be selected because OHOS reports target_os = "linux".
     } else if cfg!(windows) {
         // The first choice is Windows because DXGI is amazing.
         println!("cargo:rustc-cfg=dxgi");

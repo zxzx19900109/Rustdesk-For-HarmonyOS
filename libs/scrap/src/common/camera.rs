@@ -47,7 +47,7 @@ impl Cameras {
                 // issue: https://github.com/l1npengtul/nokhwa/issues/171
                 // Use only one camera as a temporary hack.
                 cfg_if::cfg_if! {
-                    if #[cfg(target_os = "linux")] {
+                    if #[cfg(all(target_os = "linux", not(target_env = "ohos")))] {
                         let Some(info) = cameras.first() else {
                             bail!("No camera found")
                         };
@@ -230,7 +230,7 @@ impl TraitCapturer for CameraCapturer {
                         crate::would_block_if_equal(&mut self.last_data, &self.data)?;
                         // FIXME: macos's PixelBuffer cannot be directly created from bytes slice.
                         cfg_if::cfg_if! {
-                            if #[cfg(any(target_os = "linux", target_os = "windows"))] {
+                            if #[cfg(any(all(target_os = "linux", not(target_env = "ohos")), target_os = "windows"))] {
                                 Ok(Frame::PixelBuffer(PixelBuffer::new(
                                     &self.data,
                                     Pixfmt::RGBA,
